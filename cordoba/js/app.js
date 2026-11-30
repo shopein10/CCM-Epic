@@ -39,8 +39,10 @@
   }
 
   function eq(id) { return (S.M && S.M.ix.eq[id]) || { id: id, nombre: "Equipo " + id, color: id === "A" ? "#2f6db3" : "#c0392b" }; }
-  function eqDe(nombre) { var j = S.M && S.M.ix.jug[nombre]; return j ? j.equipo : null; }
-  function dotEq(nombre) { var e = eqDe(nombre); return '<span class="dot" style="background:' + esc(eq(e).color) + '"></span>'; }
+  // Los equipos existen recién cuando arrancó la elección (los de la planilla antes de eso son provisorios)
+  function equiposDefinidos() { var E = S.data && S.data.eleccion; return !!(E && (E.estado === "abierta" || E.estado === "cerrada")); }
+  function eqDe(nombre) { var j = S.M && S.M.ix.jug[nombre]; return j && equiposDefinidos() ? j.equipo : null; }
+  function dotEq(nombre) { var e = eqDe(nombre); if (!e) return '<span class="dot" style="background:var(--muted)"></span>'; return '<span class="dot" style="background:' + esc(eq(e).color) + '"></span>'; }
   function dotTee(h) { return h && h.tee ? '<span class="tee-dot" style="background:' + esc(h.color) + '" title="' + esc(h.tee) + '"></span>' : ""; }
 
   // ── API ────────────────────────────────────────────────────
@@ -177,6 +179,13 @@
                  ' <small>' + r.g + "-" + r.e + "-" + r.p + "</small></span>" : "") + "</div>";
         }).join("") + "</div>";
     };
+    if (!equiposDefinidos()) {
+      var todos = S.data.jugadores.slice().sort(function (x, y) { return (x.index == null ? 99 : x.index) - (y.index == null ? 99 : y.index); });
+      h += '<section class="card"><h3>Equipos sin elegir</h3><p class="nota">Los capitanes los eligen en el asado (Más → Elección de equipos).</p>' +
+        todos.map(function (j) { return '<div class="ro-jug"><span>' + esc(j.nombre) + ' <small>' + fmtIdx(j.index) + "</small></span></div>"; }).join("") +
+        "</section>";
+      return h;
+    }
     h += '<section class="card rosters">' + roster("A") + roster("B") + "</section>";
     return h;
   }
@@ -490,6 +499,7 @@
       }).join("") + (K.info.admin ? '<button class="btn sec" id="cap-reabrir">Reabrir día ' + dia + "</button>" : "") + "</section>";
       return h;
     }
+    if (!equiposDefinidos()) return h + '<section class="card vacio">Primero hay que elegir los equipos (Más → Elección de equipos).</section>';
     var mia = (K.info.alineaciones || []).filter(function (a) { return a.dia === dia && a.equipo === equipo; })[0];
     if (!K.borrador || K.borrador.key !== equipo + dia)
       K.borrador = { key: equipo + dia, p: mia ? mia.parejas.map(function (x) { return x.slice(); }) : [["", ""], ["", ""], ["", ""]] };
