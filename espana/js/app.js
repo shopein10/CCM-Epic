@@ -897,7 +897,7 @@
   function vCanchas() {
     var h = preViaje() ? bannerCuenta(true) : volverMas();
     h += '<div class="canchas">' + (S.data.programa || []).map(function (p) {
-      var f = fichaDe(p.cancha), tees = (S.data.canchas || []).filter(function (c) { return c.cancha === p.cancha; });
+      var f = fichaDe(p.cancha), tees = teesDe(p.cancha).slice(0, 1);
       var t0 = tees[0], par = t0 ? t0.par.reduce(function (s, v) { return s + (v || 0); }, 0) : null;
       return '<button class="card cancha-card" data-ficha="' + esc(p.cancha) + '"><div class="cc-top"><span class="cc-r">Ronda ' + p.dia +
         '</span><span class="cc-f">' + esc(fechaCorta(p.fecha)) + "</span></div><div class=\"cc-n\">" + esc(f.nombre || p.cancha) + "</div>" +
@@ -908,11 +908,19 @@
     return h;
   }
 
+  // Tees de una cancha, con el de salida del Programa primero (hoy: blancas)
+  function teesDe(cancha) {
+    var p = (S.data.programa || []).filter(function (x) { return x.cancha === cancha; })[0];
+    var def = p ? String(p.tee || "").toLowerCase() : "";
+    return (S.data.canchas || []).filter(function (c) { return c.cancha === cancha; }).sort(function (a, b) {
+      return (String(b.tee).toLowerCase() === def) - (String(a.tee).toLowerCase() === def);
+    });
+  }
   function igUser(url) { var m = /instagram\.com\/([^\/?#]+)/.exec(url || ""); return m ? "@" + m[1] : url; }
 
   function fichaCancha(cancha) {
     var f = fichaDe(cancha), p = (S.data.programa || []).filter(function (x) { return x.cancha === cancha; })[0];
-    var tees = (S.data.canchas || []).filter(function (c) { return c.cancha === cancha; });
+    var tees = teesDe(cancha);
     var h = '<div class="ficha"><div class="fi-r">' + (p ? "Ronda " + p.dia + " · " + esc(fechaCorta(p.fecha)) : "") + "</div>" +
       "<h3>" + esc(f.nombre || cancha) + "</h3>" + chipEstado(f.estado) +
       (f.salidas ? '<div class="fi-l">⏰ Salidas ' + esc(f.salidas) + "</div>" : "") +
@@ -928,10 +936,10 @@
         return '<button class="hm-b" data-hmapa="' + esc(cancha) + "|" + (i + 1) + '"><b>' + (i + 1) + "</b><small>par " + pp + "</small></button>";
       }).join("") + "</div>";
     }
-    h += '<div class="fi-tees">' + tees.map(function (t) {
+    h += '<div class="fi-tees">' + tees.map(function (t, k) {
       var tot = t.metros ? t.metros.reduce(function (s, v) { return s + (v || 0); }, 0) : 0;
       return '<div class="fi-tee">' + dotTee(t) + "<b>" + esc(t.tee) + "</b> <span>" + String(t.cr).replace(".", ",") + " / " + t.slope +
-        (tot ? " · " + tot.toLocaleString("es-AR") + " m" : "") + "</span></div>";
+        (tot ? " · " + tot.toLocaleString("es-AR") + " m" : "") + (k === 0 && p ? ' <small class="tag">salimos de acá</small>' : "") + "</span></div>";
     }).join("") + "</div>";
     var nueve = function (desde) {
       var idx = []; for (var i = desde; i < desde + 9; i++) idx.push(i);
@@ -976,7 +984,7 @@
 
   function verHoyo(cancha, n) {
     var hs = Hoyos.de(cancha); if (!hs) return;
-    var tees = (S.data.canchas || []).filter(function (c) { return c.cancha === cancha; });
+    var tees = teesDe(cancha);
     var t0 = tees[0] || { par: [], si: [] }, i = n - 1, g = hs[i];
     var largo = 0; for (var k = 1; k < g.length; k++) largo += distM(g[k - 1], g[k]);
     var p = (S.data.programa || []).filter(function (x) { return x.cancha === cancha; })[0];
