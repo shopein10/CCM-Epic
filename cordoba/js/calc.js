@@ -300,6 +300,62 @@
     return [vs(0), vs(9), vs(12), vs(15), vs(17)];
   }
 
+
+  // ── Ranking de PAREJAS del día: fourball medal, mejor bola neta ──
+  // Hdc = pctMatch (85%) de cada uno con su tee, SIN el ajuste del match
+  // (se comparan parejas de cuartos distintos). Un hoyo cuenta si al menos uno
+  // de la pareja lo tiene cargado. Desempate (solo entre parejas que terminaron):
+  // mejor bola de los últimos 9, 6, 3 y 1 hoyos en orden de juego.
+  function parejasDia(d) {
+    var filas = [];
+    d.cuartos.forEach(function (c) {
+      if (c.jugadores.length !== 4) return;
+      [[c.a, "A"], [c.b, "B"]].forEach(function (x) {
+        var ns = x[0];
+        var st = {};
+        ns.forEach(function (n) { st[n] = repartir(c.ctx[n].match || 0, c.ctx[n].si); });
+        var par = c.ctx[ns[0]].par;
+        var mejor = nul18(), jug = 0, vs = 0;
+        for (var i = 0; i < HOYOS; i++) {
+          var netos = ns.map(function (n) { var g = c.ctx[n].golpes[i]; return g == null ? null : g - st[n][i]; })
+                        .filter(function (v) { return v != null; });
+          if (!netos.length) continue;
+          mejor[i] = Math.min.apply(null, netos);
+          jug++; vs += mejor[i] - (par[i] || 0);
+        }
+        var orden = ordenHoyos(c.salida || 1);
+        var ult = function (desde) {
+          var s = 0;
+          for (var k = desde; k < HOYOS; k++) { var h = orden[k]; if (mejor[h] != null) s += mejor[h] - (par[h] || 0); }
+          return s;
+        };
+        filas.push({ dia: d.dia, cuarto: c.cuarto, salida: c.salida, lado: x[1], nombres: ns.slice(),
+                     mejor: mejor, par: par, jugados: jug, vsPar: vs, completo: jug === HOYOS,
+                     desempate: [ult(9), ult(12), ult(15), ult(17)], ctx: c.ctx });
+      });
+    });
+    filas = filas.filter(function (f) { return f.jugados > 0; });
+    var desempatan = function (x, y) {
+      if (!x.completo || !y.completo) return 0;
+      for (var k = 0; k < x.desempate.length; k++)
+        if (x.desempate[k] !== y.desempate[k]) return x.desempate[k] - y.desempate[k];
+      return 0;
+    };
+    filas.sort(function (x, y) {
+      if (x.vsPar !== y.vsPar) return x.vsPar - y.vsPar;
+      var t = desempatan(x, y); if (t) return t;
+      if (x.jugados !== y.jugados) return y.jugados - x.jugados;
+      return x.cuarto - y.cuarto;
+    });
+    filas.forEach(function (f, i) {
+      var prev = filas[i - 1];
+      f.pos = prev && prev.vsPar === f.vsPar && !desempatan(prev, f) ? prev.pos : i + 1;
+      f.porDesempate = !!(prev && prev.vsPar === f.vsPar && desempatan(prev, f));
+    });
+    filas.forEach(function (f) { f.empate = filas.some(function (o) { return o !== f && o.pos === f.pos; }); });
+    return filas;
+  }
+
   // ── Día "actual" ───────────────────────────────────────────
   function diaActual(data, hoyISO) {
     var prog = data.programa || [];
@@ -344,6 +400,7 @@
       ix: ix, dias: dias, totA: totA, totB: totB, maxPts: max,
       paraGanar: max / 2 + 0.5,
       ranking: ranking(data, ix, dias),
+      parejas: dias.map(parejasDia),
       ptsJug: puntosJugadores(dias),
       diaActual: diaActual(data, hoyISO),
       hdcDia: function (dia, n) { return hdcDia(data, ix, dia, n); }
@@ -351,7 +408,7 @@
   }
 
   var Calc = { build: build, repartir: repartir, match: match, hdcDia: hdcDia, teeDe: teeDe,
-               indexar: indexar, ordenHoyos: ordenHoyos, MODALIDADES: MODALIDADES, nul18: nul18 };
+               indexar: indexar, ordenHoyos: ordenHoyos, MODALIDADES: MODALIDADES, nul18: nul18, parejasDia: parejasDia };
   if (typeof module !== "undefined" && module.exports) module.exports = Calc;
   else root.Calc = Calc;
 })(this);
