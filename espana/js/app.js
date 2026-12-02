@@ -55,7 +55,7 @@
   var ICO_IG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg>';
   var NAV_PRE = [["inicio", "🇪🇸", "Inicio"], ["canchas", ICO_BANDERA, "Canchas"], ["votacion", "🗳️", "Votación"], ["equipos", "🏆", "Equipos"], ["mas", "☰", "Más"]];
   var NAV_VIAJE = [["equipos", "🏆", "Equipos"], ["ranking", "📋", "Ranking"], ["matchs", "⚔️", "Matchs"], ["cargar", "✏️", "Cargar"], ["mas", "☰", "Más"]];
-  var SUB_MAS = ["capitanes", "hdc", "ayuda", "eleccion", "canchas", "votacion", "inicio"];
+  var SUB_MAS = ["capitanes", "hdc", "ayuda", "eleccion", "canchas", "votacion", "inicio", "matchs", "cargar", "ranking"];
   function pintarNav() {
     var nav = $("#nav"); if (!nav) return;
     var items = preViaje() ? NAV_PRE : NAV_VIAJE;
@@ -467,7 +467,9 @@
   // ── MÁS ────────────────────────────────────────────────────
   function vMas() {
     return '<section class="card mas">' +
-      (preViaje() ? "" : '<button class="mas-item" data-goto="inicio"><b>Cuenta regresiva y rondas</b><small>La pantalla de antes del viaje</small></button>' +
+      (preViaje() ? '<button class="mas-item" data-goto="matchs"><b>Matchs</b><small>Partidos de cada día, en vivo (desde el 8/5)</small></button>' +
+        '<button class="mas-item" data-goto="cargar"><b>Cargar resultados</b><small>Golpes hoyo por hoyo de cada cuarto</small></button>' +
+        '<button class="mas-item" data-goto="ranking"><b>Ranking individual</b><small>Neto medal de todo el viaje</small></button>' : '<button class="mas-item" data-goto="inicio"><b>Cuenta regresiva y rondas</b><small>La pantalla de antes del viaje</small></button>' +
         '<button class="mas-item" data-goto="canchas"><b>Canchas</b><small>Tarjetas, rating/slope, Instagram</small></button>' +
         '<button class="mas-item" data-goto="votacion"><b>Votación de capitanes</b><small>Resultado de la votación</small></button>') +
       '<button class="mas-item" data-goto="eleccion"><b>Elección de equipos</b><small>Los capitanes eligen en vivo, en serpiente</small></button>' +
