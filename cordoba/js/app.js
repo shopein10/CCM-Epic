@@ -101,7 +101,7 @@
     var t = S.ultimoOk ? hhmm(S.ultimoOk) : "–";
     var txt = S.cargando ? (S.data ? t + " · actualizando…" : "cargando…")
       : (S.fresco ? t : "sin conexión · datos de " + t);
-    el.textContent = txt + " · v" + CONFIG.APP_VERSION + (S.data ? "/a" + S.data.version : "");
+    el.textContent = txt + " · v" + CONFIG.APP_VERSION + ".1" + (S.data ? "/a" + S.data.version : "");
   }
 
   // ── Render general ─────────────────────────────────────────
@@ -326,6 +326,17 @@
     return lider + " +" + d + " (" + txt + ") · " + hoyos(mc.jugados);
   }
 
+  // Golpes de un individual: quién recibe, cuántos y en qué hoyos (solo pantalla).
+  function golpesSingle(mc, c) {
+    var a = mc.A[0], b = mc.B[0], ga = mc.hdcMatch[a] || 0, gb = mc.hdcMatch[b] || 0;
+    if (!ga && !gb) return '<small class="p-g" style="display:block;font-weight:400;opacity:.8">sin golpes</small>';
+    var n = ga ? a : b, g = ga || gb;
+    var st = Calc.repartir(g, c.ctx[n].si), hs = [];
+    st.forEach(function (v, i) { if (v > 0) hs.push(i + 1); });
+    var donde = g >= 18 ? "todos" + (g > 18 ? " (+" + (g - 18) + " doble)" : "") : "hoyos " + hs.join("-");
+    return '<small class="p-g" style="display:block;font-weight:400;opacity:.8">' + esc(n) + " recibe " + g + " · " + donde + "</small>";
+  }
+
   function vMatchs() {
     var d = S.M.dias.filter(function (x) { return x.dia === S.diaSel; })[0];
     var h = chipsDias(S.diaSel, "dia-match");
@@ -349,7 +360,7 @@
       var partidos = c.res.partidos.map(function (p) {
         var cls = p.pts.estado === "a" ? "va-a" : p.pts.estado === "b" ? "va-b" : "";
         return '<div class="partido ' + cls + '"><div class="p-q">' + (p.fourball ? "Fourball <small>2 pts</small>" :
-          esc(p.mc.A[0]) + " vs " + esc(p.mc.B[0])) + '</div><div class="p-e">' + esc(estadoMatch(p.mc)) +
+          esc(p.mc.A[0]) + " vs " + esc(p.mc.B[0]) + golpesSingle(p.mc, c)) + '</div><div class="p-e">' + esc(estadoMatch(p.mc)) +
           (p.mc.terminado ? " ✓" : "") + "</div></div>";
       }).join("");
       var det = "";
