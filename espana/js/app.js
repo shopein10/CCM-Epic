@@ -227,6 +227,58 @@
 
   // ── RANKING ────────────────────────────────────────────────
   function vRanking() {
+    var modo = S.rankModo || "ind";
+    var h = '<div class="chips seg"><button class="chip' + (modo === "ind" ? " on" : "") + '" data-rmodo="ind">Individual<small>neto ' + (S.M.dias.length * 18) + ' hoyos</small></button>' +
+      '<button class="chip' + (modo === "par" ? " on" : "") + '" data-rmodo="par">Parejas del día<small>fourball, mejor bola</small></button></div>';
+    return h + (modo === "par" ? vRankingParejas() : vRankingInd());
+  }
+
+  function parKey(f) { return f.dia + "-" + f.cuarto + "-" + f.lado; }
+
+  function vRankingParejas() {
+    var d = S.M.dias.filter(function (x) { return x.dia === S.diaSel; })[0];
+    var h = chipsDias(S.diaSel, "dia-match");
+    if (!d) return h;
+    var R = S.M.parejas[S.M.dias.indexOf(d)] || [];
+    h += '<p class="nota">' + esc(d.prog.cancha) + " · mejor bola neta por hoyo, hdc " + d.prog.pctMatch +
+      "% de cada uno con su tee (sin el ajuste del match). Empate: últimos 9, 6, 3 y 1 hoyos. Tocá una pareja para ver la tarjeta.</p>";
+    if (!d.cuartos.length) return h + '<section class="card vacio">Los capitanes todavía no armaron los cuartos de este día.</section>';
+    if (!R.length) return h + '<section class="card vacio">Todavía no hay golpes cargados este día.</section>';
+    var filas = R.map(function (f) {
+      var cls = f.vsPar < 0 ? "bajo" : f.vsPar > 0 ? "sobre" : "";
+      return '<tr><td class="pos">' + (f.empate ? "T" : "") + f.pos + "</td>" +
+        '<td class="nom" data-par="' + parKey(f) + '">' + f.nombres.map(function (n) { return dotEq(n) + esc(n); }).join(" / ") +
+        (f.porDesempate ? ' <small class="tag">desempate</small>' : "") + "</td>" +
+        '<td class="num tot ' + cls + '">' + fmtVs(f.vsPar) + "</td>" +
+        '<td class="num">' + (f.completo ? "F" : f.jugados) + "</td>" +
+        '<td class="num">' + f.cuarto + "</td></tr>";
+    }).join("");
+    return h + '<section class="card"><h3>Parejas · Día ' + d.dia + '</h3><div class="tabla-wrap"><table class="rank"><thead><tr><th>#</th><th>Pareja</th><th>Neto</th><th>Hoyo</th><th>Cto</th>' +
+      "</tr></thead><tbody>" + filas + "</tbody></table></div></section>";
+  }
+
+  function tarjetaPareja(key) {
+    var f = null;
+    S.M.parejas.forEach(function (R) { R.forEach(function (x) { if (parKey(x) === key) f = x; }); });
+    if (!f) return;
+    var hdc = {};
+    f.nombres.forEach(function (n) { hdc[n] = f.ctx[n].match || 0; });
+    var orden = Calc.ordenHoyos(f.salida || 1);
+    var mejor = '<div class="sc-wrap"><table class="sc grid"><tr><th class="sc-n">Hoyo</th>' +
+      orden.map(function (i) { return "<th>" + (i + 1) + "</th>"; }).join("") + "</tr>" +
+      '<tr><td class="sc-n">Mejor neta</td>' + orden.map(function (i) {
+        var v = f.mejor[i], dif = v == null ? null : v - (f.par[i] || 0);
+        var cls = dif == null ? "" : dif <= -2 ? "eagle" : dif === -1 ? "birdie" : dif === 1 ? "bogey" : dif >= 2 ? "doble" : "";
+        return '<td class="' + cls + '">' + (v == null ? "" : v) + "</td>";
+      }).join("") + "</tr></table></div>";
+    abrirModal("<h3>" + f.nombres.map(function (n) { return dotEq(n) + esc(n); }).join(" / ") + "</h3>" +
+      '<div class="tj-cab"><b>Día ' + f.dia + "</b> · cuarto " + f.cuarto + " · hdc " +
+      f.nombres.map(function (n) { return esc(n) + " " + fmtHdc(hdc[n]); }).join(", ") + "</div>" +
+      scorecard(f.nombres, function (n) { return f.ctx[n].golpes; }, function (n) { return f.ctx[n].hdc; }, f.salida, null, "match", hdc) +
+      mejor + '<div class="tj-tot">Mejor bola neta: ' + fmtVs(f.vsPar) + (f.completo ? "" : " · " + hoyos(f.jugados)) + "</div>");
+  }
+
+  function vRankingInd() {
     var R = S.M.ranking;
     if (!R.length) return '<section class="card vacio">Todavía no hay golpes cargados.</section>';
     var cols = S.M.dias.map(function (d) { return "<th>D" + d.dia + "</th>"; }).join("");
@@ -309,6 +361,17 @@
     return lider + " +" + d + " (" + txt + ") · " + hoyos(mc.jugados);
   }
 
+  // Golpes de un individual: quién recibe, cuántos y en qué hoyos (solo pantalla).
+  function golpesSingle(mc, c) {
+    var a = mc.A[0], b = mc.B[0], ga = mc.hdcMatch[a] || 0, gb = mc.hdcMatch[b] || 0;
+    if (!ga && !gb) return '<small class="p-g" style="display:block;font-weight:400;opacity:.8">sin golpes</small>';
+    var n = ga ? a : b, g = ga || gb;
+    var st = Calc.repartir(g, c.ctx[n].si), hs = [];
+    st.forEach(function (v, i) { if (v > 0) hs.push(i + 1); });
+    var donde = g >= 18 ? "todos" + (g > 18 ? " (+" + (g - 18) + " doble)" : "") : "hoyos " + hs.join("-");
+    return '<small class="p-g" style="display:block;font-weight:400;opacity:.8">' + esc(n) + " recibe " + g + " · " + donde + "</small>";
+  }
+
   function vMatchs() {
     var d = S.M.dias.filter(function (x) { return x.dia === S.diaSel; })[0];
     var h = chipsDias(S.diaSel, "dia-match");
@@ -332,7 +395,7 @@
       var partidos = c.res.partidos.map(function (p) {
         var cls = p.pts.estado === "a" ? "va-a" : p.pts.estado === "b" ? "va-b" : "";
         return '<div class="partido ' + cls + '"><div class="p-q">' + (p.fourball ? "Fourball <small>2 pts</small>" :
-          esc(p.mc.A[0]) + " vs " + esc(p.mc.B[0])) + '</div><div class="p-e">' + esc(estadoMatch(p.mc)) +
+          esc(p.mc.A[0]) + " vs " + esc(p.mc.B[0]) + golpesSingle(p.mc, c)) + '</div><div class="p-e">' + esc(estadoMatch(p.mc)) +
           (p.mc.terminado ? " ✓" : "") + "</div></div>";
       }).join("");
       var det = "";
@@ -469,7 +532,7 @@
     return '<section class="card mas">' +
       (preViaje() ? '<button class="mas-item" data-goto="matchs"><b>Matchs</b><small>Partidos de cada día, en vivo (desde el 8/5)</small></button>' +
         '<button class="mas-item" data-goto="cargar"><b>Cargar resultados</b><small>Golpes hoyo por hoyo de cada cuarto</small></button>' +
-        '<button class="mas-item" data-goto="ranking"><b>Ranking individual</b><small>Neto medal de todo el viaje</small></button>' : '<button class="mas-item" data-goto="inicio"><b>Cuenta regresiva y rondas</b><small>La pantalla de antes del viaje</small></button>' +
+        '<button class="mas-item" data-goto="ranking"><b>Ranking</b><small>Individual (neto medal del viaje) y parejas del día</small></button>' : '<button class="mas-item" data-goto="inicio"><b>Cuenta regresiva y rondas</b><small>La pantalla de antes del viaje</small></button>' +
         '<button class="mas-item" data-goto="canchas"><b>Canchas</b><small>Tarjetas, rating/slope, Instagram</small></button>' +
         '<button class="mas-item" data-goto="votacion"><b>Votación de capitanes</b><small>Resultado de la votación</small></button>') +
       '<button class="mas-item" data-goto="eleccion"><b>Elección de equipos</b><small>Los capitanes eligen en vivo, en serpiente</small></button>' +
@@ -1161,7 +1224,7 @@
   var confirmarReabrir = 0;
   document.addEventListener("click", function (e) {
     if (e.target.closest("a")) return;
-    var t = e.target.closest("button, [data-jug]");
+    var t = e.target.closest("button, [data-jug], [data-par]");
     if (!t) { if (e.target.id === "modal") $("#modal").hidden = true; return; }
     var ds = t.dataset;
     if (t.classList.contains("nav-item")) { S.navManual = true; S.view = ds.view; window.scrollTo(0, 0); render(); return; }
@@ -1169,6 +1232,8 @@
     if (clickEleccion(t, ds)) return;
     if (clickVotacion(t, ds)) return;
     if (ds.jug) { tarjetaJugador(ds.jug); return; }
+    if (ds.par) { tarjetaPareja(ds.par); return; }
+    if (ds.rmodo) { S.rankModo = ds.rmodo; render(); return; }
     if (t.id === "modal-cerrar") { $("#modal").hidden = true; return; }
     if (t.id === "btn-refresh") { cargar(true); return; }
     if (ds.diaMatch) { S.diaSel = +ds.diaMatch; render(); return; }
